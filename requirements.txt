@@ -1,0 +1,8 @@
+numpy
+pandas
+matplotlib
+# add as each part starts:
+# scikit-learn
+# fastapi
+# uvicorn
+# requests
