@@ -10,8 +10,8 @@ venv/
 *.pem
 secrets/
 # Generated data (regenerate with the simulator)
-sim_output/*.csv
-!sim_output/baseline_results_summary.csv
+**/sim_output/*.csv
+!**/sim_output/baseline_results_summary.csv
 # OS / editor
 .DS_Store
 Thumbs.db
