@@ -2,7 +2,8 @@ numpy
 pandas
 matplotlib
 # add as each part starts:
-# scikit-learn
+ scikit-learn
+ joblib
 # fastapi
 # uvicorn
 # requests

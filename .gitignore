@@ -16,3 +16,4 @@ secrets/
 .DS_Store
 Thumbs.db
 .vscode/
+ml/models/

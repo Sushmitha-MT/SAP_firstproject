@@ -1,0 +1,13 @@
+scenario,model,MAE,RMSE,MAPE_pct
+ALL,naive,0.04,0.0515,3.4617
+hot_high_load,naive,0.0522,0.0658,3.4167
+normal,naive,0.0318,0.0396,3.2606
+poor_wastewater,naive,0.0359,0.0453,3.7078
+ALL,linear,0.0292,0.0372,2.5124
+hot_high_load,linear,0.039,0.0485,2.5532
+normal,linear,0.0229,0.0286,2.3571
+poor_wastewater,linear,0.0256,0.0315,2.627
+ALL,rf,0.0265,0.0344,2.2761
+hot_high_load,rf,0.0364,0.0455,2.3908
+normal,rf,0.0205,0.0261,2.1056
+poor_wastewater,rf,0.0227,0.0284,2.332
