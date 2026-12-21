@@ -1,0 +1,13 @@
+scenario,strategy,freshwater_m3_per_day,reuse_fraction,cost_inr_per_day,violation_hours_pct,avg_cycles,blowdown_m3_per_day,energy_kwh_per_day,chemical_inr_per_day
+hot_high_load,B1_fixed,55.14,0.0,8526.34,12.15,3.0,15.93,577.15,441.15
+hot_high_load,B2_rule_based,39.99,0.3,8338.07,0.0,2.89,17.92,577.15,457.0
+hot_high_load,B3_min_cost,46.78,0.13,8296.08,0.0,3.35,14.85,577.15,432.47
+hot_high_load,B3_water_first,36.8,0.39,8452.81,0.0,2.66,20.99,577.15,481.62
+normal,B1_fixed,35.22,0.0,5174.7,14.24,3.0,10.11,334.86,281.74
+normal,B2_rule_based,25.8,0.3,5081.14,0.0,2.86,11.74,334.86,294.82
+normal,B3_min_cost,28.43,0.21,5076.37,0.0,3.05,10.75,334.86,286.89
+normal,B3_water_first,23.14,0.41,5169.02,0.0,2.54,14.17,334.86,314.26
+poor_wastewater,B1_fixed,35.24,0.0,5181.11,13.47,3.0,10.11,335.45,281.92
+poor_wastewater,B2_rule_based,35.97,0.0,5246.9,0.0,2.94,11.0,335.45,288.99
+poor_wastewater,B3_min_cost,34.21,0.01,5130.96,0.0,3.3,9.6,335.45,277.84
+poor_wastewater,B3_water_first,33.17,0.06,5148.16,0.0,3.19,10.26,335.45,283.09

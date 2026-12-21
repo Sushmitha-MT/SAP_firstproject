@@ -19,7 +19,6 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 SEED, DAYS, START, OUT_DIR = 42, 60, "2026-12-01", "sim_output"
-os.makedirs(OUT_DIR, exist_ok=True)
 
 # ------------------------- ASSUMPTIONS (edit these) -------------------------
 A = dict(
@@ -90,7 +89,11 @@ def run(inp, name, strategy):
         evap = Q * np.clip(0.75 + 0.005 * (T - 27), 0.6, 0.9) * 3.6 / A["latent"]    # m3/h
         circ = Q / (A["cp"] * A["delta_T"]) * 3.6                                      # m3/h
         drift = A["drift_frac"] * circ
-        reuse, cycles = strategy(dict(c=c, h=h, w_cond=r.waste_cond, w_hard=r.waste_hard))
+        reuse, cycles = strategy(dict(
+            c=c, h=h,                                              # current tower-water state
+            w_cond=r.waste_cond, w_hard=r.waste_hard, w_ph=r.waste_ph,       # treated-wastewater quality
+            fresh_cond=r.fresh_cond, fresh_hard=r.fresh_hard, fresh_ph=f["ph"],  # freshwater quality
+            evap=evap, drift=drift))                               # this hour's water losses (m3/h)
         blow = max(evap / (cycles - 1) - drift, 0.0)
         mk = evap + blow + drift
         cm = (1 - reuse) * r.fresh_cond + reuse * r.waste_cond
@@ -126,53 +129,70 @@ def add_sensors(df, seed):
     df["basin_level_pct"] = 75 + rng.normal(0, 1.5, n)
     return df
 
+# ------------------------------ RUN + SUMMARY --------------------------------
+def simulate_all(strategies):
+    """Run every scenario with every strategy. All strategies see IDENTICAL inputs."""
+    frames = []
+    for i, sc in enumerate(SCENARIOS):
+        inp = make_inputs(sc, SEED + i)                     # same weather/load/quality for every strategy
+        for j, (sname, fn) in enumerate(strategies.items()):
+            d = add_sensors(run(inp, sc, fn), SEED + 100 * i + j)
+            d.insert(2, "strategy", sname)
+            frames.append(d)
+    return pd.concat(frames, ignore_index=True)
+
+def summarise(data):
+    """One row per (scenario, strategy) with the metrics from the project plan."""
+    d = data.assign(fresh_m3=data["makeup_m3h"] * (1 - data["reuse_frac"]),
+                    reuse_m3=data["makeup_m3h"] * data["reuse_frac"])
+    g = d.groupby(["scenario", "strategy"])
+    return pd.DataFrame({
+        "freshwater_m3_per_day": g["fresh_m3"].sum() / DAYS,
+        "reuse_fraction": g["reuse_m3"].sum() / g["makeup_m3h"].sum(),
+        "cost_inr_per_day": g["cost_inr"].sum() / DAYS,
+        "violation_hours_pct": g["violation"].mean() * 100,
+        "avg_cycles": g["cycles"].mean(),
+        "blowdown_m3_per_day": g["blowdown_m3h"].sum() / DAYS,          # water discharged
+        "energy_kwh_per_day": g["energy_kwh"].sum() / DAYS,
+        "chemical_inr_per_day": g["makeup_m3h"].sum() * A["price_chem"] / DAYS,  # dosing is per m3 of makeup
+    }).round(2)
+
 # --------------------------------- MAIN --------------------------------------
-frames = []
-for i, sc in enumerate(SCENARIOS):
-    inp = make_inputs(sc, SEED + i)                     # identical inputs for every strategy
-    for j, (sname, fn) in enumerate(STRATEGIES.items()):
-        d = add_sensors(run(inp, sc, fn), SEED + 100 * i + j)
-        d.insert(2, "strategy", sname)
-        frames.append(d)
-data = pd.concat(frames, ignore_index=True)
-data.to_csv(os.path.join(OUT_DIR, "cooling_water_simulated_hourly.csv"), index=False)
+def main():
+    os.makedirs(OUT_DIR, exist_ok=True)
+    data = simulate_all(STRATEGIES)
+    data.to_csv(os.path.join(OUT_DIR, "cooling_water_simulated_hourly.csv"), index=False)
+    summary = summarise(data)
+    summary.to_csv(os.path.join(OUT_DIR, "baseline_results_summary.csv"))
+    print(summary.to_string())
+    print("Rows:", len(data), "| saved to", os.path.abspath(OUT_DIR))
 
-g = data.groupby(["scenario", "strategy"])
-summary = pd.DataFrame({
-    "freshwater_m3_per_day": g.apply(lambda x: (x["makeup_m3h"] * (1 - x["reuse_frac"])).sum() / DAYS),
-    "reuse_fraction": g.apply(lambda x: (x["makeup_m3h"] * x["reuse_frac"]).sum() / x["makeup_m3h"].sum()),
-    "cost_inr_per_day": g["cost_inr"].sum() / DAYS,
-    "violation_hours_pct": g["violation"].mean() * 100,
-    "avg_cycles": g["cycles"].mean(),
-}).round(2)
-summary.to_csv(os.path.join(OUT_DIR, "baseline_results_summary.csv"))
-print(summary.to_string())
-print("Rows:", len(data), "| saved to", os.path.abspath(OUT_DIR))
+    fig, axes = plt.subplots(3, 1, figsize=(10, 8), sharex=True)
+    for ax, sc in zip(axes, SCENARIOS):
+        for sname in STRATEGIES:
+            d = data[(data.scenario == sc) & (data.strategy == sname)].iloc[: 14 * 24]
+            ax.plot(d["timestamp"], d["cond_true"], label=sname, lw=1.2)
+        ax.axhline(A["limit_cond"], color="red", ls="--", lw=1, label="limit")
+        ax.set_title(sc.replace("_", " "), fontsize=10)
+        ax.set_ylabel("Conductivity (uS/cm)")
+    axes[0].legend(ncol=3, fontsize=8)
+    fig.autofmt_xdate()
+    fig.suptitle("Simulated tower-water conductivity, first 14 days (limit is an assumption)")
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT_DIR, "conductivity_baselines.png"), dpi=150)
 
-# --------------------------------- PLOTS -------------------------------------
-fig, axes = plt.subplots(3, 1, figsize=(10, 8), sharex=True)
-for ax, sc in zip(axes, SCENARIOS):
-    for sname in STRATEGIES:
-        d = data[(data.scenario == sc) & (data.strategy == sname)].iloc[: 14 * 24]
-        ax.plot(d["timestamp"], d["cond_true"], label=sname, lw=1.2)
-    ax.axhline(A["limit_cond"], color="red", ls="--", lw=1, label="limit")
-    ax.set_title(sc.replace("_", " "), fontsize=10)
-    ax.set_ylabel("Conductivity (uS/cm)")
-axes[0].legend(ncol=3, fontsize=8)
-fig.autofmt_xdate()
-fig.suptitle("Simulated tower-water conductivity, first 14 days (limit is an assumption)")
-fig.tight_layout()
-fig.savefig(os.path.join(OUT_DIR, "conductivity_baselines.png"), dpi=150)
+    fig2, axs = plt.subplots(1, 3, figsize=(12, 3.8))
+    s = summary.reset_index()
+    for ax, col, ttl in zip(axs, ["freshwater_m3_per_day", "cost_inr_per_day", "violation_hours_pct"],
+                            ["Freshwater (m3/day)", "Cost (Rs/day)", "Violation hours (%)"]):
+        pv = s.pivot(index="scenario", columns="strategy", values=col)
+        pv.plot.bar(ax=ax, rot=15, legend=False)
+        ax.set_title(ttl, fontsize=10)
+        ax.set_xlabel("")
+    axs[0].legend(fontsize=8)
+    fig2.tight_layout()
+    fig2.savefig(os.path.join(OUT_DIR, "baseline_comparison.png"), dpi=150)
+    plt.show()
 
-fig2, axs = plt.subplots(1, 3, figsize=(12, 3.8))
-s = summary.reset_index()
-for ax, col, ttl in zip(axs, ["freshwater_m3_per_day", "cost_inr_per_day", "violation_hours_pct"],
-                        ["Freshwater (m3/day)", "Cost (Rs/day)", "Violation hours (%)"]):
-    pv = s.pivot(index="scenario", columns="strategy", values=col)
-    pv.plot.bar(ax=ax, rot=15, legend=False)
-    ax.set_title(ttl, fontsize=10)
-    ax.set_xlabel("")
-axs[0].legend(fontsize=8)
-fig2.tight_layout()
-fig2.savefig(os.path.join(OUT_DIR, "baseline_comparison.png"), dpi=150)
-plt.show()
+if __name__ == "__main__":      # runs only when you execute this file directly, not when it is imported
+    main()
