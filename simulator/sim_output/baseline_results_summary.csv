@@ -1,0 +1,7 @@
+scenario,strategy,freshwater_m3_per_day,reuse_fraction,cost_inr_per_day,violation_hours_pct,avg_cycles
+hot_high_load,B1_fixed,55.14,0.0,8526.34,12.15,3.0
+hot_high_load,B2_rule_based,39.99,0.3,8338.07,0.0,2.89
+normal,B1_fixed,35.22,0.0,5174.7,14.24,3.0
+normal,B2_rule_based,25.8,0.3,5081.14,0.0,2.86
+poor_wastewater,B1_fixed,35.24,0.0,5181.11,13.47,3.0
+poor_wastewater,B2_rule_based,35.97,0.0,5246.9,0.0,2.94
